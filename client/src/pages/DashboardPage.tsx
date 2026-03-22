@@ -1,8 +1,10 @@
+import { Link } from 'react-router-dom'
 import { useResidents } from '../hooks/useResidents'
 import { StatsRow } from '../components/dashboard/StatsRow'
 import { IssueBarChart } from '../components/dashboard/IssueBarChart'
 import { EngagementChart } from '../components/dashboard/EngagementChart'
 import { ZipChart } from '../components/dashboard/ZipChart'
+import { ClusteredThemesSection } from '../components/dashboard/ClusteredThemesSection'
 
 export function DashboardPage() {
   const { stats, loading, error } = useResidents()
@@ -14,6 +16,8 @@ export function DashboardPage() {
     return <div className="text-red-600">{error}</div>
   }
 
+  const unassignedCount = stats.total - stats.assigned
+
   const statusItems = stats.byStatus.map((s) => ({
     label: s.label,
     count: s.count,
@@ -24,6 +28,19 @@ export function DashboardPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
       <StatsRow stats={stats} />
+      {unassignedCount >= 10 && (
+        <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+          <p className="text-sm text-indigo-900">
+            <strong>{unassignedCount} residents</strong> need role assignments. Get AI suggestions for top 3 per role on the Assignments page.
+          </p>
+          <Link
+            to="/admin/assignments"
+            className="inline-block mt-2 text-sm font-medium text-indigo-700 hover:text-indigo-900"
+          >
+            → Assignments
+          </Link>
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <IssueBarChart data={stats.byIssue} />
         <div className="space-y-4">
@@ -42,6 +59,7 @@ export function DashboardPage() {
         </div>
       </div>
       <ZipChart data={stats.byZip} />
+      <ClusteredThemesSection />
     </div>
   )
 }

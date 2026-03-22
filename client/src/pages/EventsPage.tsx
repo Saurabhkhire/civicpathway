@@ -56,16 +56,32 @@ export function EventsPage() {
     }
   }
 
-  const addDraftFromAi = async (ev: SuggestedEvent) => {
+  const addDraftFromAi = async (ev: SuggestedEvent, assignSuggested = false) => {
     setErr(null)
     try {
-      await createEvent({
+      const created = await createEvent({
         title: ev.title,
         description: [ev.description, ev.rationale].filter(Boolean).join('\n\n'),
         status: 'draft',
         zip: ctxZip || undefined,
         ai_suggested: true,
       })
+      if (assignSuggested && created?.id) {
+        for (const p of ev.suggested_organizers || []) {
+          try {
+            await signupForEvent(created.id, p.resident_id, 'organizer')
+          } catch {
+            // skip if already assigned or error
+          }
+        }
+        for (const p of ev.suggested_volunteers || []) {
+          try {
+            await signupForEvent(created.id, p.resident_id, 'volunteer')
+          } catch {
+            // skip
+          }
+        }
+      }
       await load()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Create failed')
@@ -156,25 +172,66 @@ export function EventsPage() {
         {aiIdeas.length > 0 && (
           <ul className="space-y-2 text-sm">
             {aiIdeas.map((ev, i) => (
-              <li key={i} className="border border-gray-100 rounded-lg p-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                <div>
-                  <div className="font-medium text-gray-900">{ev.title}</div>
-                  <div className="text-gray-600">{ev.description}</div>
-                  <div className="text-gray-500 text-xs mt-1">{ev.rationale}</div>
-                  {ev.roles_needed && (
-                    <div className="text-xs text-purple-700 mt-1">
-                      Suggested: {ev.roles_needed.organizers ?? 0} organizer(s),{' '}
-                      {ev.roles_needed.volunteers ?? 0} volunteer(s)
-                    </div>
-                  )}
+              <li key={i} className="border border-gray-100 rounded-lg p-3 flex flex-col gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                  <div className="flex-1">
+                    <div className="font-medium text-gray-900">{ev.title}</div>
+                    <div className="text-gray-600">{ev.description}</div>
+                    <div className="text-gray-500 text-xs mt-1">{ev.rationale}</div>
+                    {ev.roles_needed && (
+                      <div className="text-xs text-purple-700 mt-1">
+                        Suggested: {ev.roles_needed.organizers ?? 0} organizer(s),{' '}
+                        {ev.roles_needed.volunteers ?? 0} volunteer(s)
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => addDraftFromAi(ev)}
+                      className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm"
+                    >
+                      Create draft
+                    </button>
+                    {((ev.suggested_organizers?.length ?? 0) + (ev.suggested_volunteers?.length ?? 0)) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => addDraftFromAi(ev, true)}
+                        className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-sm"
+                      >
+                        Create & assign
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => addDraftFromAi(ev)}
-                  className="shrink-0 px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm"
-                >
-                  Create draft
-                </button>
+                {((ev.suggested_organizers?.length ?? 0) + (ev.suggested_volunteers?.length ?? 0)) > 0 && (
+                  <div className="flex flex-wrap gap-4 mt-1 pt-2 border-t border-gray-100">
+                    {ev.suggested_organizers && ev.suggested_organizers.length > 0 && (
+                      <div>
+                        <div className="text-xs font-medium text-purple-700 mb-0.5">Suggested organizers</div>
+                        <div className="flex flex-wrap gap-1">
+                          {ev.suggested_organizers.map((p) => (
+                            <span key={p.resident_id} className="px-2 py-0.5 bg-purple-100 text-purple-800 rounded text-xs">
+                              {p.name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {ev.suggested_volunteers && ev.suggested_volunteers.length > 0 && (
+                      <div>
+                        <div className="text-xs font-medium text-teal-700 mb-0.5">Suggested volunteers</div>
+                        <div className="flex flex-wrap gap-1">
+                          {ev.suggested_volunteers.map((p) => (
+                            <span key={p.resident_id} className="px-2 py-0.5 bg-teal-100 text-teal-800 rounded text-xs">
+                              {p.name}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -38,3 +38,17 @@ Override with `GEMINI_PROVIDER=vertex` or `GEMINI_PROVIDER=studio`.
 ## Model name
 
 Set `GEMINI_MODEL` if your region supports a different default (e.g. `gemini-2.0-flash-001` on Vertex). See [Vertex AI model versions](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions).
+
+## OpenAI fallback
+
+If **Gemini fails** (rate limit, timeout, misconfiguration), the server tries **OpenAI** when `OPENAI_API_KEY` is set in `server/.env`:
+
+```env
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o-mini   # optional; default is gpt-4o-mini
+```
+
+**Behavior:**
+- Gemini configured: try Gemini first → on error, fall back to OpenAI.
+- OpenAI only: use OpenAI directly (no Gemini required).
+- Neither: error asking you to configure one or both.

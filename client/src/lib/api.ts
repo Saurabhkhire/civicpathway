@@ -128,6 +128,51 @@ export async function removeEventSignup(eventId: string, residentId: string) {
   return res.json()
 }
 
+export async function suggestForRoles(
+  mode?: import('./types').SuggestionMode
+): Promise<{
+  suggestions: import('./types').RoleSuggestions | import('./types').IssueSuggestions | import('./types').IssueRoleSuggestions
+  mode?: import('./types').SuggestionMode
+  message?: string
+}> {
+  const res = await fetch(`${API_URL}/api/ai/suggest-for-roles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: mode || 'role' }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { error?: string }
+    throw new Error(err.error || 'AI role suggestions failed')
+  }
+  return res.json()
+}
+
+export async function getClusterThemes(zip?: string): Promise<{ themes: import('./types').ClusteredTheme[]; message?: string }> {
+  const url = zip ? `${API_URL}/api/ai/cluster-themes?zip=${encodeURIComponent(zip)}` : `${API_URL}/api/ai/cluster-themes`
+  const res = await fetch(url)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { error?: string }
+    throw new Error(err.error || 'AI theme clustering failed')
+  }
+  return res.json()
+}
+
+export async function suggestSocialPosts(body?: {
+  themes?: import('./types').ClusteredTheme[]
+  zip?: string
+}): Promise<{ postsByTheme: import('./types').SocialPostForTheme[]; message?: string }> {
+  const res = await fetch(`${API_URL}/api/ai/social-posts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { error?: string }
+    throw new Error(err.error || 'AI social posts failed')
+  }
+  return res.json()
+}
+
 export async function suggestCommunityEvents(body?: {
   zip?: string
   context?: string

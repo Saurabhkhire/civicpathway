@@ -9,6 +9,7 @@ const navItems = [
   { to: '/admin/residents', label: 'Residents' },
   { to: '/admin/assignments', label: 'Assignments' },
   { to: '/admin/events', label: 'Events' },
+  { to: '/admin/social', label: 'Social outreach' },
 ]
 
 export function Sidebar({ residentCount }: SidebarProps) {

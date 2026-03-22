@@ -4,6 +4,11 @@ import type { EventCreateInput, EventUpdateInput, EventSignupRole } from '../lib
 
 const router = Router()
 
+function isTableMissingError(err: { message?: string; code?: string }): boolean {
+  const msg = (err.message ?? '').toLowerCase()
+  return err.code === '42P01' || /does not exist|schema cache|could not find the table/.test(msg)
+}
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -15,7 +20,7 @@ router.get('/', async (_req, res) => {
       .order('created_at', { ascending: false })
 
     if (e1) {
-      if (e1.message.includes('does not exist') || e1.code === '42P01') {
+      if (isTableMissingError(e1)) {
         return res.json([])
       }
       return res.status(500).json({ error: e1.message })
@@ -26,7 +31,7 @@ router.get('/', async (_req, res) => {
       .select('id, event_id, resident_id, role, created_at, residents(id, name, email)')
 
     if (e2) {
-      if (e2.message.includes('does not exist') || e2.code === '42P01') {
+      if (isTableMissingError(e2)) {
         return res.json(events || [])
       }
       return res.status(500).json({ error: e2.message })
@@ -98,7 +103,14 @@ router.post('/', async (req, res) => {
     }
 
     const { data, error } = await supabase.from('events').insert(insert).select().single()
-    if (error) return res.status(500).json({ error: error.message })
+    if (error) {
+      if (isTableMissingError(error)) {
+        return res.status(503).json({
+          error: 'Events table not set up. Run supabase/migrations/002_events.sql in Supabase SQL Editor.',
+        })
+      }
+      return res.status(500).json({ error: error.message })
+    }
     return res.status(201).json(data)
   } catch (err) {
     console.error('events create', err)
@@ -121,7 +133,14 @@ router.patch('/:id', async (req, res) => {
     if (body.zip !== undefined) updates.zip = body.zip
 
     const { data, error } = await supabase.from('events').update(updates).eq('id', id).select().single()
-    if (error) return res.status(500).json({ error: error.message })
+    if (error) {
+      if (isTableMissingError(error)) {
+        return res.status(503).json({
+          error: 'Events table not set up. Run supabase/migrations/002_events.sql in Supabase SQL Editor.',
+        })
+      }
+      return res.status(500).json({ error: error.message })
+    }
     return res.json(data)
   } catch (err) {
     console.error('events patch', err)
@@ -151,6 +170,11 @@ router.post('/:id/signups', async (req, res) => {
     if (error) {
       if (error.code === '23505') {
         return res.status(409).json({ error: 'Resident already signed up for this event' })
+      }
+      if (isTableMissingError(error)) {
+        return res.status(503).json({
+          error: 'Events table not set up. Run supabase/migrations/002_events.sql in Supabase SQL Editor.',
+        })
       }
       return res.status(500).json({ error: error.message })
     }

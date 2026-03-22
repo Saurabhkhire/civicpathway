@@ -22,12 +22,12 @@ app.use('/api/dev', devRouter)
 
 const PORT = process.env.PORT || 5000
 
-/** In dev, wipe `residents` on every server start unless CLEAR_RESIDENTS_ON_START=false. In production, only if explicitly true. */
+/** Non-production: always wipe signups → events → residents on each server start (fresh run). Production: only if CLEAR_RESIDENTS_ON_START=true. */
 function shouldClearResidentsOnStart(): boolean {
   if (process.env.NODE_ENV === 'production') {
     return process.env.CLEAR_RESIDENTS_ON_START === 'true'
   }
-  return process.env.CLEAR_RESIDENTS_ON_START !== 'false'
+  return true
 }
 
 app.listen(PORT, async () => {
@@ -36,9 +36,12 @@ app.listen(PORT, async () => {
   if (shouldClearResidentsOnStart()) {
     const result = await clearAllResidents()
     if (result.ok) {
-      console.log('[demo] Cleared all rows in residents (fresh run). Set CLEAR_RESIDENTS_ON_START=false to keep data.')
+      console.log('[demo] Cleared event_signups, events, and residents (fresh run).')
     } else {
       console.error('[demo] Failed to clear residents:', result.error)
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        console.error('[demo] Tip: Add SUPABASE_SERVICE_ROLE_KEY to server/.env (Supabase → Settings → API) to bypass RLS for deletes.')
+      }
     }
   }
 })

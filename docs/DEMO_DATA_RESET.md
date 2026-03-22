@@ -1,16 +1,10 @@
 # Wipe all resident data (fresh demo each run)
 
-## Option A — Auto-clear when the server starts (default in dev)
+## Option A — Auto-clear when the server starts (always in dev)
 
-**Default behavior:** When **`NODE_ENV` is not `production`** (normal `npm run dev`), the server **automatically deletes** (in order) **`event_signups` → `events` → `residents`** on startup.
+**Behavior:** When **`NODE_ENV` is not `production`** (normal `npm run dev`), the server **always** deletes (in order) **`event_signups` → `events` → `residents`** on startup — **no opt-out**, so every run is a **fresh database** for that stack.
 
-To **keep data** between restarts, add to **`server/.env`**:
-
-```env
-CLEAR_RESIDENTS_ON_START=false
-```
-
-**Production:** Auto-clear is **off** unless you explicitly set `CLEAR_RESIDENTS_ON_START=true` (not recommended unless you know why).
+**Production:** Auto-clear is **off** unless you explicitly set `CLEAR_RESIDENTS_ON_START=true` (rare; only if you intend to wipe on deploy).
 
 ---
 
@@ -30,22 +24,31 @@ CLEAR_RESIDENTS_ON_START=false
 
 ---
 
-## If delete fails (Supabase RLS)
+## Option C — Wipe via npm script (no server needed)
 
-If you enabled **Row Level Security** on `residents` and did not add a **DELETE** policy for the anon key, clears will fail.
+From **`server/`**:
 
-**Quick fix for local demo** (Supabase → SQL Editor):
-
-```sql
--- Allow anon to delete rows (demo only — tighten for production)
-create policy "demo_allow_all_delete"
-on public.residents
-for delete
-to anon
-using (true);
+```bash
+npm run wipe
 ```
 
-Or use the **service role** key only on the server (never in the browser) and swap the server Supabase client to use it — more secure for production patterns.
+Uses Supabase credentials from `server/.env`. Skips tables that don't exist.
+
+---
+
+## If delete fails (Supabase RLS)
+
+If RLS blocks deletes with the anon key, clears will fail and you’ll see data persist across restarts.
+
+**Recommended fix:** Add **`SUPABASE_SERVICE_ROLE_KEY`** to `server/.env` (Supabase → Settings → API → `service_role` secret). The clear logic uses this when set and bypasses RLS. **Never expose this key to the browser.**
+
+**Alternative** (allow anon deletes — demo only, Supabase → SQL Editor):
+
+```sql
+create policy "demo_allow_all_delete" on public.residents for delete to anon using (true);
+create policy "demo_allow_all_delete_events" on public.events for delete to anon using (true);
+create policy "demo_allow_all_delete_signups" on public.event_signups for delete to anon using (true);
+```
 
 ---
 

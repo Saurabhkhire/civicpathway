@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { StatusBadge } from '../residents/StatusBadge'
 import { ResidentDrawer } from '../residents/ResidentDrawer'
+import { RoleSuggestionsBox } from './RoleSuggestionsBox'
 import { ROLES } from '../../lib/constants'
 import type { Resident } from '../../lib/types'
 
@@ -39,7 +40,15 @@ export function AssignmentPanel({ residents, onUpdate }: AssignmentPanelProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="space-y-6">
+      {unassigned.length >= 10 && (
+        <RoleSuggestionsBox
+          unassignedCount={unassigned.length}
+          residents={residents}
+          onAssign={assignRole}
+        />
+      )}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Assigned by role */}
       <div>
         <h2 className="text-lg font-semibold text-gray-800 mb-4">Assigned by role</h2>
@@ -140,6 +149,7 @@ export function AssignmentPanel({ residents, onUpdate }: AssignmentPanelProps) {
             <div className="text-gray-500 text-sm py-4">All residents assigned</div>
           )}
         </div>
+      </div>
       </div>
 
       {drawerResident && (

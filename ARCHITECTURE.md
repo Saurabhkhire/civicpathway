@@ -1,19 +1,18 @@
-# Civic Pathways — Architecture Spec
-> Feed this file to Cursor. It contains every decision needed to generate the full codebase.
+# Civic Pathways — Architecture
+
+> Reference for developers. Describes the full codebase, data flow, and integrations.
 
 ---
 
 ## Project Overview
 
-**What it is:** A civic tech platform where residents submit community needs via a form, and coordinators manage, tag, assign, and track those residents through a live admin dashboard.
+**What it is:** A civic tech platform where residents submit community needs via a form, and coordinators manage, tag, assign, and track them through a live admin dashboard. AI assists with role suggestions, event ideas, theme clustering, and social outreach.
 
-**Demo goal:** Submit form → resident appears in dashboard instantly → coordinator tags + assigns role → status updates in one click.
-
-**Stack:** React 18 (Vite) · Node.js (Express) · Supabase (Postgres + Realtime) · Tailwind CSS · TypeScript
+**Stack:** React 18 (Vite) · Node.js (Express) · Supabase (PostgreSQL + Realtime) · Tailwind CSS · TypeScript · Gemini/OpenAI
 
 ---
 
-## Tech Stack — Exact Versions
+## Tech Stack
 
 ```
 # Frontend (client/)
@@ -29,10 +28,10 @@ node: 20.x
 express: 4.x
 typescript: 5.x
 supabase-js: 2.x
+@google-cloud/vertexai, @google/generative-ai (Gemini)
+openai (fallback)
 cors: 2.x
 ```
-
-No authentication needed for MVP. No Redux. No Zustand. State lives in a custom hook + Supabase realtime.
 
 ---
 
@@ -40,454 +39,172 @@ No authentication needed for MVP. No Redux. No Zustand. State lives in a custom 
 
 ```
 civicpathway/
-├── client/                          # React (Vite) frontend — port 3000
+├── client/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── intake/
-│   │   │   │   └── IntakeForm.tsx
-│   │   │   ├── dashboard/
-│   │   │   │   ├── StatsRow.tsx
-│   │   │   │   ├── IssueBarChart.tsx
-│   │   │   │   ├── EngagementChart.tsx
-│   │   │   │   └── ZipChart.tsx
-│   │   │   ├── residents/
-│   │   │   │   ├── ResidentTable.tsx
-│   │   │   │   ├── ResidentDrawer.tsx
-│   │   │   │   ├── StatusBadge.tsx
-│   │   │   │   └── TagInput.tsx
-│   │   │   ├── assignments/
-│   │   │   │   └── AssignmentPanel.tsx
-│   │   │   └── ui/
-│   │   │       └── Sidebar.tsx
-│   │   ├── hooks/
-│   │   │   └── useResidents.ts
-│   │   ├── lib/
-│   │   │   ├── supabase.ts          # Browser Supabase client (realtime)
-│   │   │   ├── api.ts               # fetch wrapper for Node API
-│   │   │   ├── types.ts
-│   │   │   └── constants.ts
-│   │   ├── pages/
-│   │   │   ├── IntakePage.tsx
-│   │   │   ├── DashboardPage.tsx
-│   │   │   ├── ResidentsPage.tsx
-│   │   │   ├── ResidentDetailPage.tsx
-│   │   │   └── AssignmentsPage.tsx
-│   │   ├── layouts/
-│   │   │   ├── MainLayout.tsx
-│   │   │   └── AdminLayout.tsx
+│   │   │   ├── intake/          IntakeForm
+│   │   │   ├── dashboard/       StatsRow, IssueBarChart, EngagementChart, ZipChart, ClusteredThemesSection
+│   │   │   ├── residents/       ResidentTable, ResidentDrawer, StatusBadge, TagInput
+│   │   │   ├── assignments/     AssignmentPanel, RoleSuggestionsBox
+│   │   │   └── ui/              Sidebar
+│   │   ├── hooks/               useResidents
+│   │   ├── lib/                 supabase, api, types, constants
+│   │   ├── pages/               IntakePage, DashboardPage, ResidentsPage, ResidentDetailPage,
+│   │   │                        AssignmentsPage, EventsPage, SocialOutreachPage
+│   │   ├── layouts/             MainLayout, AdminLayout
 │   │   ├── App.tsx
 │   │   └── main.tsx
-│   ├── index.html
 │   ├── vite.config.ts
 │   └── package.json
 │
-├── server/                          # Node.js (Express) backend — port 5000
+├── server/
 │   ├── src/
 │   │   ├── routes/
-│   │   │   ├── intake.ts            # POST /api/intake
-│   │   │   └── residents.ts         # GET /api/residents, PATCH /api/residents/:id
+│   │   │   ├── intake.ts        POST /api/intake
+│   │   │   ├── residents.ts     GET/PATCH /api/residents
+│   │   │   ├── events.ts        CRUD events, signups
+│   │   │   ├── ai.ts            enrich, suggest-events, suggest-for-roles, cluster-themes, social-posts
+│   │   │   └── dev.ts           clear-residents (with secret)
 │   │   ├── lib/
-│   │   │   ├── supabase.ts          # Server Supabase client
+│   │   │   ├── supabase.ts      Server client, getSupabaseAdmin (service_role)
+│   │   │   ├── clearAllResidents.ts
+│   │   │   ├── ai/
+│   │   │   │   ├── geminiClient.ts   Gemini + OpenAI fallback, all AI prompts
+│   │   │   │   └── types.ts
 │   │   │   ├── types.ts
 │   │   │   └── constants.ts
-│   │   └── index.ts                 # Express app, CORS, routes
+│   │   └── index.ts             Express app, auto-clear on dev start
+│   ├── scripts/
+│   │   ├── seed-intake.ts       Bulk synthetic residents
+│   │   └── wipe-data.ts         Delete all demo data
 │   ├── tsconfig.json
 │   └── package.json
 │
-├── supabase/
-│   └── migrations/
-│       └── 001_residents.sql
+├── supabase/migrations/
+│   ├── 001_residents.sql
+│   └── 002_events.sql
+│
+├── docs/
+│   ├── PITCH_DEEP_DIVE_JUDGES_INVESTORS.md
+│   ├── BACKLOG_PROBLEM_ALIGNMENT.md
+│   ├── DEMO_DATA_RESET.md
+│   └── GEMINI_VERTEX.md
 │
 ├── ARCHITECTURE.md
-└── CURSOR_PROMPT.md
+└── README.md
 ```
 
 ---
 
 ## Database Schema
 
-### Single table: `residents`
+### `residents`
 
-```sql
-create table residents (
-  id              uuid primary key default gen_random_uuid(),
-  name            text not null,
-  email           text not null,
-  phone           text,
-  zip             text not null,
-  issue           text,
-  issue_detail    text,
-  urgency         integer default 3 check (urgency between 1 and 5),
-  engagement_types text[],
-  availability    text,
-  skills          text[],
-  pathway         text,
-  status          text default 'new' check (status in ('new','contacted','active')),
-  assigned_role   text,
-  tags            text[],
-  notes           text,
-  created_at      timestamptz default now(),
-  updated_at      timestamptz default now()
-);
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid | PK |
+| name, email, phone, zip | text | Required: name, email, zip |
+| issue, issue_detail | text | Issue category + free text |
+| urgency | int 1–5 | Default 3 |
+| engagement_types | text[] | Volunteer, Events, Outreach, Organizer |
+| availability, skills | text / text[] | |
+| pathway | text | volunteer, advocate, leader, exploring |
+| status | text | new, contacted, active |
+| assigned_role | text | From ROLES constant |
+| tags | text[] | Coordinator-added |
+| notes | text | |
+| created_at, updated_at | timestamptz | |
 
-create or replace function update_updated_at()
-returns trigger as $$
-begin
-  new.updated_at = now();
-  return new;
-end;
-$$ language plpgsql;
+### `events`
 
-create trigger residents_updated_at
-  before update on residents
-  for each row execute function update_updated_at();
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid | PK |
+| title, description | text | |
+| status | text | draft, scheduled, completed, cancelled |
+| event_starts_at, location, zip | | Optional |
+| ai_suggested | boolean | From AI suggestions |
+| source_resident_id | uuid | FK residents |
+| created_at, updated_at | timestamptz | |
 
-alter publication supabase_realtime add table residents;
-```
+### `event_signups`
 
-### Enums (enforced in app)
-
-| Field | Values |
-|---|---|
-| `status` | `new` · `contacted` · `active` |
-| `pathway` | `volunteer` · `advocate` · `leader` · `exploring` |
-| `assigned_role` | `Community Organizer` · `Outreach Lead` · `Event Coordinator` · `Canvasser` · `Data Analyst` · `Social Media Lead` · `Block Captain` |
-| `issue` | `Affordable Housing` · `Public Safety` · `Education` · `Transit` · `Climate` · `Healthcare` · `Jobs` · `Parks` · `Other` |
-| `engagement_types` | `Volunteer` · `Events` · `Outreach` · `Organizer` |
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid | PK |
+| event_id | uuid | FK events CASCADE |
+| resident_id | uuid | FK residents CASCADE |
+| role | text | organizer, volunteer |
+| created_at | timestamptz | Unique (event_id, resident_id) |
 
 ---
 
-## TypeScript Types
+## API Routes
 
-Shared between client and server. Define in both `client/src/lib/types.ts` and `server/src/lib/types.ts` (or use a shared package — for MVP, duplicate is fine).
+### Intake & Residents
 
-```typescript
-export type ResidentStatus = 'new' | 'contacted' | 'active'
-export type ResidentPathway = 'volunteer' | 'advocate' | 'leader' | 'exploring'
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | /api/intake | Create resident from public form |
+| GET | /api/residents | List with filters (status, issue, engagement, search) |
+| GET | /api/residents/:id | Single resident |
+| PATCH | /api/residents/:id | Update status, role, tags, notes |
 
-export interface Resident {
-  id: string
-  name: string
-  email: string
-  phone?: string
-  zip: string
-  issue?: string
-  issue_detail?: string
-  urgency: number
-  engagement_types: string[]
-  availability?: string
-  skills: string[]
-  pathway?: ResidentPathway
-  status: ResidentStatus
-  assigned_role?: string
-  tags: string[]
-  notes?: string
-  created_at: string
-  updated_at: string
-}
+### Events
 
-export interface ResidentCreateInput {
-  name: string
-  email: string
-  phone?: string
-  zip: string
-  issue?: string
-  issue_detail?: string
-  urgency: number
-  engagement_types: string[]
-  availability?: string
-  skills: string[]
-  pathway?: ResidentPathway
-}
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | /api/events | List events with signups |
+| POST | /api/events | Create event |
+| PATCH | /api/events/:id | Update event |
+| POST | /api/events/:id/signups | Assign resident as organizer/volunteer |
+| DELETE | /api/events/:id/signups/:residentId | Remove signup |
 
-export interface ResidentUpdateInput {
-  status?: ResidentStatus
-  assigned_role?: string | null
-  tags?: string[]
-  notes?: string
-  pathway?: ResidentPathway
-}
+### AI
 
-export interface DashboardStats {
-  total: number
-  active: number
-  assigned: number
-  byIssue: { label: string; count: number }[]
-  byEngagement: { label: string; count: number }[]
-  byZip: { label: string; count: number }[]
-  byStatus: { label: string; count: number }[]
-  topIssue: string
-}
-```
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | /api/ai/enrich/:id | Tags, role, events suggestion for one resident |
+| POST | /api/ai/suggest-events | Event ideas with suggested organizers/volunteers |
+| POST | /api/ai/suggest-for-roles | Top 3 per role / issue / issue+role (10+ unassigned) |
+| GET | /api/ai/cluster-themes | Common themes from issue_detail (?zip= optional) |
+| POST | /api/ai/social-posts | Social media posts per theme |
+
+### Dev
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | /api/dev/clear-residents | Wipe all data (requires DEMO_RESET_SECRET) |
 
 ---
 
-## API Routes (Express)
+## AI Layer
 
-Base URL: `http://localhost:5000` (or `VITE_API_URL` in client env)
+- **Primary:** Gemini (Vertex AI or Google AI Studio)
+- **Fallback:** OpenAI when Gemini fails (if `OPENAI_API_KEY` set)
+- **Provider:** `GEMINI_PROVIDER=vertex|studio` or auto-detect from env
 
-### `POST /api/intake`
+**Functions in `geminiClient.ts`:**
 
-**Purpose:** Create a new resident from the public intake form.
-
-**Request body:** `ResidentCreateInput` (JSON)
-
-**Logic:**
-1. Validate: `name`, `email`, `zip` required
-2. Insert into `residents` with `status = 'new'`
-3. Return `{ id, created_at }`
-
-**Response:** `201` with `{ id, created_at }` or `400` with `{ error: string }`
+- `enrichResidentWithGemini` — tags, suggested_role, suggested_events
+- `suggestCommunityEventsWithGemini` — events + suggested_organizers, suggested_volunteers
+- `suggestTopCandidatesForRoles` — mode: role | issue | issue_role
+- `clusterIssuesIntoThemes` — group by issue, cluster issue_detail
+- `suggestSocialPostsForThemes` — social posts per theme
 
 ---
 
-### `GET /api/residents`
-
-**Purpose:** List residents with optional filters.
-
-**Query params:**
-```
-status?:     'new' | 'contacted' | 'active'
-issue?:      string
-engagement?: string
-search?:     string  (matches name or email, case-insensitive)
-```
-
-**Logic:**
-1. Build Supabase query with filters
-2. Order by `created_at DESC`
-3. Return `Resident[]`
-
----
-
-### `PATCH /api/residents/:id`
-
-**Purpose:** Update coordinator-editable fields.
-
-**Request body:** `ResidentUpdateInput` (JSON)
-
-**Logic:**
-1. Validate `id` is UUID
-2. Partial update
-3. Return updated `Resident`
-
----
-
-## Client API Helper — `client/src/lib/api.ts`
-
-```typescript
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
-
-export async function createResident(data: ResidentCreateInput) {
-  const res = await fetch(`${API_URL}/api/intake`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    throw new Error(err.error || 'Failed to create resident')
-  }
-  return res.json()
-}
-
-export async function getResidents(params?: { status?: string; issue?: string; engagement?: string; search?: string }) {
-  const q = new URLSearchParams(params as Record<string, string>).toString()
-  const res = await fetch(`${API_URL}/api/residents${q ? '?' + q : ''}`)
-  if (!res.ok) throw new Error('Failed to fetch residents')
-  return res.json()
-}
-
-export async function updateResident(id: string, data: ResidentUpdateInput) {
-  const res = await fetch(`${API_URL}/api/residents/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    throw new Error(err.error || 'Failed to update resident')
-  }
-  return res.json()
-}
-```
-
----
-
-## Custom Hook — `client/src/hooks/useResidents.ts`
-
-```typescript
-interface UseResidentsReturn {
-  residents: Resident[]
-  loading: boolean
-  error: string | null
-  createResident: (data: ResidentCreateInput) => Promise<{ id: string }>
-  updateResident: (id: string, data: ResidentUpdateInput) => Promise<void>
-  stats: DashboardStats
-}
-```
-
-**Implementation:**
-- Fetch residents via `getResidents()` on mount
-- Subscribe to Supabase realtime on `residents` table
-- On INSERT: prepend to state
-- On UPDATE: replace in state by id
-- Compute `stats` from residents array
-- `updateResident` calls API, updates state optimistically
-
----
-
-## Routing (React Router)
-
-```
-/                    → redirect to /intake
-/intake              → IntakePage (IntakeForm)
-/admin               → AdminLayout wrapper
-/admin/dashboard     → DashboardPage
-/admin/residents     → ResidentsPage
-/admin/residents/:id → ResidentDetailPage
-/admin/assignments   → AssignmentsPage
-```
-
----
-
-## Pages — Detailed Spec
-
-### `/intake` — Public intake form
-
-**Component:** `IntakeForm.tsx` — 4-step wizard with progress bar.
-
-**Step 1:** name, email, phone, zip  
-**Step 2:** issue, issue_detail, urgency (1–5)  
-**Step 3:** engagement_types, skills, availability  
-**Step 4:** pathway (4 radio cards)
-
-**On submit:** `createResident()` via API → success state.
-
----
-
-### `/admin/dashboard`
-
-StatsRow + IssueBarChart + EngagementChart + ZipChart. Stats from `useResidents().stats`. Realtime via Supabase subscription.
-
----
-
-### `/admin/residents`
-
-Filter row + ResidentTable. Columns: avatar, name, email, issue, urgency, engagement, status (click to cycle), role, tags, date, Edit → ResidentDrawer.
-
----
-
-### `/admin/residents/:id`
-
-Same as ResidentDrawer content as full page. Fetches single resident by id.
-
----
-
-### `/admin/assignments`
-
-Two columns: Assigned by role (grouped cards) | Unassigned residents (quick-assign buttons).
-
----
-
-## Admin Layout — `AdminLayout.tsx`
-
-Fixed sidebar (220px, dark). Nav: Dashboard, Residents, Assignments. Bottom: live count. Topbar: title, date.
-
----
-
-## Server Setup — `server/src/index.ts`
-
-```typescript
-import express from 'express'
-import cors from 'cors'
-import intakeRouter from './routes/intake'
-import residentsRouter from './routes/residents'
-
-const app = express()
-app.use(cors({ origin: ['http://localhost:3000', 'http://127.0.0.1:3000'] }))
-app.use(express.json())
-app.use('/api/intake', intakeRouter)
-app.use('/api/residents', residentsRouter)
-
-const PORT = process.env.PORT || 5000
-app.listen(PORT, () => console.log(`Server on port ${PORT}`))
-```
-
----
-
-## Environment Variables
-
-**server/.env**
-```
-SUPABASE_URL=your_supabase_project_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
-PORT=5000
-```
-
-**client/.env**
-```
-VITE_API_URL=http://localhost:5000
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
----
-
-## Constants — `lib/constants.ts`
-
-```typescript
-export const ISSUES = [
-  'Affordable Housing', 'Public Safety', 'Education',
-  'Transit', 'Climate', 'Healthcare', 'Jobs', 'Parks', 'Other'
-]
-
-export const ENGAGEMENTS = ['Volunteer', 'Events', 'Outreach', 'Organizer']
-
-export const AVAILABILITIES = [
-  'A few hours/month', 'Several hours/week',
-  'Part-time', 'Full-time', 'One-off'
-]
-
-export const ROLES = [
-  'Community Organizer', 'Outreach Lead', 'Event Coordinator',
-  'Canvasser', 'Data Analyst', 'Social Media Lead', 'Block Captain'
-]
-
-export const SKILLS = [
-  'organizing', 'data', 'tech', 'comms', 'legal',
-  'teaching', 'translation', 'fundraising', 'events',
-  'social', 'spanish', 'canvassing', 'research'
-]
-
-export const STATUS_OPTIONS = ['new', 'contacted', 'active'] as const
-```
-
----
-
-## Styling — Tailwind
-
-Color palette: green (primary), blue (info), amber (warnings), purple (roles), teal (skills), gray (neutrals).
-
----
-
-## Build Order
-
-1. Supabase project + run `001_residents.sql` + env vars
-2. `server/src/lib/supabase.ts`, `types.ts`, `constants.ts`
-3. `server/src/index.ts` + CORS
-4. `POST /api/intake` route
-5. `client/` — Vite + React + React Router + Tailwind setup
-6. `client/src/lib/api.ts`, `types.ts`, `constants.ts`, `supabase.ts`
-7. `IntakeForm.tsx` (full 4-step) wired to API
-8. `GET /api/residents` route
-9. `useResidents.ts` hook + realtime
-10. `StatsRow` + `IssueBarChart` + dashboard page
-11. `AdminLayout` + `Sidebar`
-12. `ResidentTable` + `StatusBadge`
-13. `PATCH /api/residents/:id` route
-14. `ResidentDrawer` + `TagInput`
-15. `AssignmentPanel`
+## Client Routes
+
+| Path | Page | Description |
+|------|------|-------------|
+| /intake | IntakePage | 4-step public form |
+| /admin/dashboard | DashboardPage | Stats, charts, common themes, role hint |
+| /admin/residents | ResidentsPage | Table, filters, status cycle, edit drawer |
+| /admin/residents/:id | ResidentDetailPage | Full resident edit |
+| /admin/assignments | AssignmentsPage | Assigned by role, unassigned, AI role suggestions |
+| /admin/events | EventsPage | AI event ideas, create draft, assign organizers/volunteers |
+| /admin/social | SocialOutreachPage | AI social posts per theme |
 
 ---
 
@@ -495,22 +212,38 @@ Color palette: green (primary), blue (info), amber (warnings), purple (roles), t
 
 **Realtime:** Supabase subscription in `useResidents` updates UI without refresh.
 
-**Status cycling:** Click badge → cycle new→contacted→active→new, fire PATCH immediately, optimistic.
+**Demo clear:** On dev server start, `event_signups` → `events` → `residents` are wiped. Use `SUPABASE_SERVICE_ROLE_KEY` if RLS blocks deletes.
 
-**Tag input:** Type + Enter/comma = chip. × removes. Save sends full tags array.
+**Port 5000:** `npm run dev` runs `predev` first, which kills any process on port 5000 to avoid "address in use" on restart. Manual: `npm run stop`.
 
-**Charts:** Pure CSS bars, `width` percentage, `transition: width 0.6s ease`.
+**Wipe script:** `npm run wipe` from server/ deletes all demo data.
 
-**Optimistic assignment:** Click role → move to assigned column, PATCH in background.
+**Seed script:** `npm run seed:intake` inserts 50 synthetic residents (SEED_COUNT, SEED_EMAIL_TAG env).
 
 ---
 
-## What NOT to Build for MVP
+## Environment Variables
 
-- No authentication
-- No email sending
-- No AI classification
-- No pagination
-- No mobile responsive
-- No unit tests
-- No deployment/CI
+**server/.env**
+
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY` — required
+- `SUPABASE_SERVICE_ROLE_KEY` — for wipe/clear (bypasses RLS)
+- `PORT` — default 5000
+- `CLEAR_RESIDENTS_ON_START` — production only
+- `DEMO_RESET_SECRET` — for POST /api/dev/clear-residents
+- Gemini: `GOOGLE_CLOUD_PROJECT`, `GEMINI_API_KEY`, or `GOOGLE_API_KEY`
+- OpenAI fallback: `OPENAI_API_KEY`, `OPENAI_MODEL`
+
+**client/.env**
+
+- `VITE_API_URL` — leave empty for proxy
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+
+---
+
+## Constants (lib/constants.ts)
+
+- **ISSUES:** Affordable Housing, Public Safety, Education, Transit, Climate, Healthcare, Jobs, Parks, Other
+- **ENGAGEMENTS:** Volunteer, Events, Outreach, Organizer
+- **ROLES:** Community Organizer, Outreach Lead, Event Coordinator, Canvasser, Data Analyst, Social Media Lead, Block Captain
+- **SKILLS, AVAILABILITIES** — used in intake and AI prompts

@@ -44,11 +44,18 @@ export interface ResidentUpdateInput {
   pathway?: ResidentPathway
 }
 
+export interface SuggestedEventPerson {
+  resident_id: string
+  name: string
+}
+
 export interface SuggestedEvent {
   title: string
   description: string
   rationale: string
   roles_needed?: { organizers?: number; volunteers?: number }
+  suggested_organizers?: SuggestedEventPerson[]
+  suggested_volunteers?: SuggestedEventPerson[]
 }
 
 export interface ResidentEnrichment {
@@ -57,6 +64,31 @@ export interface ResidentEnrichment {
   rationale: string
   priority_note?: string
   suggested_events?: SuggestedEvent[]
+}
+
+export interface RoleCandidate {
+  resident_id: string
+  name: string
+  rationale: string
+  suggested_role?: string
+}
+
+export type RoleSuggestions = Record<string, RoleCandidate[]>
+export type IssueSuggestions = Record<string, RoleCandidate[]>
+export type IssueRoleSuggestions = Record<string, Record<string, RoleCandidate[]>>
+export type SuggestionMode = 'role' | 'issue' | 'issue_role'
+
+export interface ClusteredTheme {
+  issue: string
+  theme: string
+  count: number
+  sample_details: string[]
+}
+
+export interface SocialPostForTheme {
+  theme: string
+  issue: string
+  posts: string[]
 }
 
 export type EventStatus = 'draft' | 'scheduled' | 'completed' | 'cancelled'
