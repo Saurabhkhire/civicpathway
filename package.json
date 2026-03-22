@@ -1,0 +1,11 @@
+{
+  "name": "civicpathway",
+  "private": true,
+  "description": "Root scripts for DB migrations (Supabase CLI)",
+  "scripts": {
+    "db:login": "npx supabase login",
+    "db:link": "npx supabase link --project-ref zaabfxwciwjkjytfvufg",
+    "db:push": "npx supabase db push",
+    "db:migrate": "npx supabase db push"
+  }
+}
