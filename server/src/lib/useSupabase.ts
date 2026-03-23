@@ -1,6 +1,6 @@
 /**
  * USE_SUPABASE=true (default): Supabase cloud + PostgREST via @supabase/supabase-js.
- * USE_SUPABASE=false: local PostgreSQL via DATABASE_URL (pg).
+ * USE_SUPABASE=false: local JSON file (server/data/local-store.json or LOCAL_DB_PATH).
  */
 export function isUseSupabase(): boolean {
   const v = process.env.USE_SUPABASE?.trim().toLowerCase()

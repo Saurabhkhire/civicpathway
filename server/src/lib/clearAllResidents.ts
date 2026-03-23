@@ -1,6 +1,6 @@
 import { isUseSupabase } from './useSupabase.js'
 import { getSupabaseAdmin, getAnonSupabase } from './supabase.js'
-import { getPgPool } from './db/pgPool.js'
+import { jsonClearAll } from './db/localFileDb.js'
 
 function isTableMissingError(err: { message?: string; code?: string }): boolean {
   const msg = (err.message ?? '').toLowerCase()
@@ -13,28 +13,13 @@ function isTableMissingError(err: { message?: string; code?: string }): boolean 
   )
 }
 
-async function clearLocalPg(): Promise<{ ok: boolean; error?: string }> {
-  const pool = getPgPool()
-  const tables = ['event_signups', 'events', 'residents'] as const
-  for (const table of tables) {
-    try {
-      await pool.query(`DELETE FROM ${table}`)
-    } catch (e) {
-      const err = e as { code?: string; message?: string }
-      if (isTableMissingError(err)) continue
-      return { ok: false, error: err.message || String(e) }
-    }
-  }
-  return { ok: true }
-}
-
 /**
  * Deletes signups → events → residents (FK order).
- * Supabase: uses service_role or anon. Local: raw SQL DELETE.
+ * Supabase: uses service_role or anon. Local: JSON file store cleared.
  */
 export async function clearAllResidents(): Promise<{ ok: boolean; error?: string }> {
   if (!isUseSupabase()) {
-    return clearLocalPg()
+    return jsonClearAll()
   }
 
   const client = getSupabaseAdmin() ?? getAnonSupabase()

@@ -100,3 +100,15 @@ export interface EventUpdateInput {
   location?: string
   zip?: string
 }
+
+/** Event row plus joined signups (API / admin Events page). */
+export interface EventWithSignups extends CivicEvent {
+  signups: Array<{
+    id: string
+    event_id: string
+    resident_id: string
+    role: string
+    created_at: string
+    resident?: { id: string; name: string; email: string }
+  }>
+}

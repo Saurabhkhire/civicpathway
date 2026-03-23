@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { friendlyNetworkError } from '../../lib/api'
 import { ISSUES, ENGAGEMENTS, SKILLS, AVAILABILITIES } from '../../lib/constants'
 import type { ResidentCreateInput, ResidentPathway } from '../../lib/types'
 
@@ -64,7 +65,7 @@ export function IntakeForm({ onSubmit }: IntakeFormProps) {
       })
       setSubmitted(true)
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Something went wrong')
+      alert(friendlyNetworkError(err))
     } finally {
       setLoading(false)
     }

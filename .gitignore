@@ -25,3 +25,6 @@ Thumbs.db
 # Supabase local
 .supabase/.temp/
 .env
+
+# Local JSON DB (USE_SUPABASE=false)
+server/data/*.json

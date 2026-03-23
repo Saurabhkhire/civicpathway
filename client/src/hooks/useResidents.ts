@@ -56,7 +56,7 @@ export function useResidents() {
       const data = await api.getResidents()
       setResidents(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch')
+      setError(api.friendlyNetworkError(err))
     } finally {
       setLoading(false)
     }
@@ -66,7 +66,7 @@ export function useResidents() {
     fetchResidents()
   }, [fetchResidents])
 
-  // Realtime (Supabase) or polling (local Postgres)
+  // Realtime (Supabase) or polling (local file DB / no Realtime)
   useEffect(() => {
     let pollId: ReturnType<typeof setInterval> | undefined
     let channel: RealtimeChannel | null = null

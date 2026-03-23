@@ -4,7 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "predev": "npx --yes kill-port 3000 5173 5000 || exit 0",
+    "dev": "npm run predev && npm run dev:run",
+    "dev:run": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },

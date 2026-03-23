@@ -5,37 +5,20 @@
 
 import 'dotenv/config'
 import { createClient } from '@supabase/supabase-js'
-import pg from 'pg'
+import { jsonClearAll } from '../src/lib/db/localFileDb.js'
 
 function useSupabase(): boolean {
   const v = process.env.USE_SUPABASE?.trim().toLowerCase()
   return !(v === 'false' || v === '0' || v === 'no' || v === 'off')
 }
 
-async function wipePg() {
-  const url = process.env.DATABASE_URL?.trim()
-  if (!url) {
-    console.error('USE_SUPABASE=false requires DATABASE_URL')
+async function wipeLocalFile() {
+  const r = await jsonClearAll()
+  if (!r.ok) {
+    console.error('Wipe failed:', r.error)
     process.exit(1)
   }
-  const pool = new pg.Pool({ connectionString: url })
-  try {
-    for (const table of ['event_signups', 'events', 'residents'] as const) {
-      try {
-        await pool.query(`DELETE FROM ${table}`)
-        console.log(`Wiped ${table}.`)
-      } catch (e) {
-        const err = e as { code?: string; message?: string }
-        if (err.code === '42P01') {
-          console.warn(`Skipped ${table} (missing)`)
-        } else {
-          throw e
-        }
-      }
-    }
-  } finally {
-    await pool.end()
-  }
+  console.log('Wiped local file store (residents, events, event_signups).')
 }
 
 async function wipeSupabase() {
@@ -67,7 +50,7 @@ async function wipeSupabase() {
 
 async function main() {
   if (useSupabase()) await wipeSupabase()
-  else await wipePg()
+  else await wipeLocalFile()
   console.log('Done.')
 }
 

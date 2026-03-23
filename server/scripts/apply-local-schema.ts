@@ -1,36 +1,24 @@
 /**
- * Applies local-db/schema.sql when USE_SUPABASE=false.
- * Run: npm run db:local:apply (from server/)
+ * Legacy: applied PostgreSQL schema when USE_SUPABASE=false used Docker Postgres.
+ * Local mode is now a JSON file — no schema step. Kept so `npm run db:local:apply` does not break.
  */
 
 import 'dotenv/config'
-import pg from 'pg'
-import { readFileSync } from 'fs'
-import { fileURLToPath } from 'url'
-import { dirname, join } from 'path'
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-
-const url = process.env.DATABASE_URL?.trim()
-if (!url) {
-  console.error('Set DATABASE_URL in server/.env')
-  process.exit(1)
+function useSupabase(): boolean {
+  const v = process.env.USE_SUPABASE?.trim().toLowerCase()
+  return !(v === 'false' || v === '0' || v === 'no' || v === 'off')
 }
 
 async function main() {
-  const sqlPath = join(__dirname, '../../local-db/schema.sql')
-  const sql = readFileSync(sqlPath, 'utf8')
-  const client = new pg.Client({ connectionString: url })
-  try {
-    await client.connect()
-    await client.query(sql)
-    console.log('✓ Applied local-db/schema.sql')
-  } catch (e) {
-    console.error('Failed:', e instanceof Error ? e.message : e)
-    process.exit(1)
-  } finally {
-    await client.end()
+  if (useSupabase()) {
+    console.log('Skipping: USE_SUPABASE=true (use Supabase migrations / SQL Editor, not this script).')
+    return
   }
+  console.log(
+    'No PostgreSQL schema needed. With USE_SUPABASE=false, data lives in a JSON file (default: server/data/local-store.json).'
+  )
+  console.log('Set LOCAL_DB_PATH in server/.env to change the file location.')
 }
 
 main()

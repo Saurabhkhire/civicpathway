@@ -8,9 +8,9 @@
 
 **What it is:** A civic tech platform where residents submit community needs via a form, and coordinators manage, tag, assign, and track them through a live admin dashboard. AI assists with role suggestions, event ideas, theme clustering, and social outreach.
 
-**Stack:** React 18 (Vite) · Node.js (Express) · **Supabase or local PostgreSQL** (`USE_SUPABASE` in `server/.env`) · Tailwind CSS · TypeScript · Gemini/OpenAI
+**Stack:** React 18 (Vite) · Node.js (Express) · **Supabase or local JSON file** (`USE_SUPABASE` in `server/.env`) · Tailwind CSS · TypeScript · Gemini/OpenAI
 
-**DB access:** `server/src/lib/db/residentsRepo.ts` and `eventsRepo.ts` use **Supabase JS** when `USE_SUPABASE=true`, else **`pg`** + `DATABASE_URL`. `GET /api/config` tells the client whether to use Supabase Realtime or polling.
+**DB access:** `residentsRepo.ts` and `eventsRepo.ts` use **Supabase JS** when `USE_SUPABASE=true`, else **`localFileDb.ts`** (mutex + `server/data/local-store.json` or `LOCAL_DB_PATH`). `GET /api/config` returns `database: "file"` and the client polls instead of Realtime.
 
 ---
 
@@ -30,7 +30,7 @@ node: 20.x
 express: 4.x
 typescript: 5.x
 supabase-js: 2.x (when USE_SUPABASE=true)
-pg: 8.x (when USE_SUPABASE=false)
+pg: 8.x (scripts only, e.g. migrate:events to Supabase)
 @google-cloud/vertexai, @google/generative-ai (Gemini)
 openai (fallback)
 cors: 2.x
@@ -69,7 +69,7 @@ civicpathway/
 │   │   │   ├── ai.ts            enrich, suggest-events, suggest-for-roles, cluster-themes, social-posts
 │   │   │   └── dev.ts           clear-residents (with secret)
 │   │   ├── lib/
-│   │   │   ├── db/              pgPool, residentsRepo, eventsRepo (local PG)
+│   │   │   ├── db/              localFileDb, residentsRepo, eventsRepo
 │   │   │   ├── supabase.ts      getAnonSupabase, getServerSupabase (Supabase mode)
 │   │   │   ├── useSupabase.ts   USE_SUPABASE env
 │   │   │   ├── clearAllResidents.ts
@@ -228,13 +228,15 @@ civicpathway/
 
 **Realtime:** Supabase subscription in `useResidents` updates UI without refresh.
 
-**Wipe on start:** **Local** (`USE_SUPABASE=false`): wipes by default each boot; set `CLEAR_RESIDENTS_ON_START=false` to keep data. **Supabase:** keeps data by default; set `CLEAR_RESIDENTS_ON_START=true` to wipe each boot. Use `SUPABASE_SERVICE_ROLE_KEY` if Supabase RLS blocks deletes.
+**Wipe on start:** **Local** (`USE_SUPABASE=false`): clears JSON store by default each boot; set `CLEAR_RESIDENTS_ON_START=false` to keep data. **Supabase:** keeps data by default; set `CLEAR_RESIDENTS_ON_START=true` to wipe each boot. Use `SUPABASE_SERVICE_ROLE_KEY` if Supabase RLS blocks deletes.
 
-**Port 5000:** `npm run dev` runs `predev` first, which kills any process on port 5000 to avoid "address in use" on restart. Manual: `npm run stop`.
+**Auto-seed (local only):** After wipe (or on first boot with an empty file), inserts **`SEED_COUNT`** residents (default 50) unless `AUTO_SEED_DEMO=false`. **`npm run dev`** uses `tsx watch --exclude ./data/**` so writes to `data/local-store.json` do not restart the process.
+
+**Dev ports:** `predev` (server and client) runs **`kill-port`** on **5000** (API), **3000** and **5173** (Vite) so restarts don’t hit EADDRINUSE. From repo root or `server/`: **`npm run ports:free`** (same as **`npm run stop`** in `server/`). On **SIGINT/SIGTERM/SIGHUP**, the server calls **`server.close()`**.
 
 **Wipe script:** `npm run wipe` from server/ deletes all demo data.
 
-**Seed script:** `npm run seed:intake` inserts 50 synthetic residents (SEED_COUNT, SEED_EMAIL_TAG env).
+**Seed script:** `npm run seed:intake` / `seed:local` — same synthetic data as auto-seed (`syntheticResidents.ts`).
 
 ---
 
@@ -242,8 +244,9 @@ civicpathway/
 
 **server/.env**
 
-- `USE_SUPABASE` — `true` (default) or `false` (local Postgres via `DATABASE_URL`)
-- `DATABASE_URL` — required when `USE_SUPABASE=false`
+- `USE_SUPABASE` — `true` (default) or `false` (local JSON file store)
+- `LOCAL_DB_PATH` — optional; overrides JSON path (default `server/data/local-store.json` when cwd is `server/`)
+- `DATABASE_URL` / `DATABASE_PASSWORD` — for **`npm run migrate:events`** to Supabase only (not used by the app in local file mode)
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY` — required when `USE_SUPABASE=true`
 - `SUPABASE_SERVICE_ROLE_KEY` — recommended when using Supabase (RLS / wipe)
 - `PORT` — default 5000

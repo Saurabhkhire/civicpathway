@@ -2,7 +2,7 @@
 
 ## Option A — Auto-clear when the server starts
 
-**Local PostgreSQL (`USE_SUPABASE=false`):** The server **wipes** `event_signups` → `events` → `residents` on **every** start by default (empty DB after each `npm run dev`). To **keep** data between restarts:
+**Local file store (`USE_SUPABASE=false`):** The server **wipes** the JSON file (residents, events, signups) on **every** start by default (empty store after each `npm run dev`). To **keep** data between restarts:
 
 ```env
 CLEAR_RESIDENTS_ON_START=false
@@ -14,7 +14,7 @@ CLEAR_RESIDENTS_ON_START=false
 CLEAR_RESIDENTS_ON_START=true
 ```
 
-**Synthetic rows after a wipe:** from **`server/`** run **`npm run seed:intake`** or **`npm run seed:local`** (50 residents by default; works for both Supabase and local).
+**Synthetic rows:** With **local JSON** (`USE_SUPABASE=false`), the server **auto-seeds 50** after each wipe on start (`AUTO_SEED_DEMO=false` to disable). You can still run **`npm run seed:intake`** / **`seed:local`**. For **Supabase**, run the seed script manually after a wipe.
 
 ---
 
@@ -42,7 +42,7 @@ From **`server/`**:
 npm run wipe
 ```
 
-Uses Supabase credentials from `server/.env`. Skips tables that don't exist.
+With **`USE_SUPABASE=true`**, uses Supabase keys from `server/.env`. With **`USE_SUPABASE=false`**, clears the local JSON store.
 
 ---
 
