@@ -9,6 +9,19 @@ import type {
 
 const API_URL = import.meta.env.VITE_API_URL || ''
 
+export async function getServerConfig(): Promise<{
+  useSupabaseRealtime: boolean
+  database: string
+}> {
+  try {
+    const res = await fetch(`${API_URL}/api/config`)
+    if (!res.ok) throw new Error('config')
+    return res.json()
+  } catch {
+    return { useSupabaseRealtime: true, database: 'supabase' }
+  }
+}
+
 export async function createResident(data: ResidentCreateInput): Promise<{ id: string; created_at: string }> {
   const res = await fetch(`${API_URL}/api/intake`, {
     method: 'POST',

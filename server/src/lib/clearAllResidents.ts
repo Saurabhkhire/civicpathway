@@ -1,6 +1,7 @@
-import { supabase, getSupabaseAdmin } from './supabase.js'
+import { isUseSupabase } from './useSupabase.js'
+import { getSupabaseAdmin, getAnonSupabase } from './supabase.js'
+import { getPgPool } from './db/pgPool.js'
 
-/** True if error means table doesn't exist or isn't in schema cache (run 002_events.sql). */
 function isTableMissingError(err: { message?: string; code?: string }): boolean {
   const msg = (err.message ?? '').toLowerCase()
   const code = err.code ?? ''
@@ -12,13 +13,31 @@ function isTableMissingError(err: { message?: string; code?: string }): boolean 
   )
 }
 
+async function clearLocalPg(): Promise<{ ok: boolean; error?: string }> {
+  const pool = getPgPool()
+  const tables = ['event_signups', 'events', 'residents'] as const
+  for (const table of tables) {
+    try {
+      await pool.query(`DELETE FROM ${table}`)
+    } catch (e) {
+      const err = e as { code?: string; message?: string }
+      if (isTableMissingError(err)) continue
+      return { ok: false, error: err.message || String(e) }
+    }
+  }
+  return { ok: true }
+}
+
 /**
- * Deletes all demo data: signups → events → residents (FK order).
- * Uses service_role client when available (bypasses RLS); otherwise anon (may fail if RLS blocks deletes).
- * Skips event_signups/events if those tables don't exist (run 002_events.sql in Supabase).
+ * Deletes signups → events → residents (FK order).
+ * Supabase: uses service_role or anon. Local: raw SQL DELETE.
  */
 export async function clearAllResidents(): Promise<{ ok: boolean; error?: string }> {
-  const client = getSupabaseAdmin() ?? supabase
+  if (!isUseSupabase()) {
+    return clearLocalPg()
+  }
+
+  const client = getSupabaseAdmin() ?? getAnonSupabase()
   const dummy = '00000000-0000-0000-0000-000000000000'
 
   const s1 = await client.from('event_signups').delete().neq('id', dummy)
@@ -31,11 +50,7 @@ export async function clearAllResidents(): Promise<{ ok: boolean; error?: string
     return { ok: false, error: s2.error.message }
   }
 
-  const s3 = await client
-    .from('residents')
-    .delete()
-    .neq('id', dummy)
-
+  const s3 = await client.from('residents').delete().neq('id', dummy)
   if (s3.error) {
     return { ok: false, error: s3.error.message }
   }

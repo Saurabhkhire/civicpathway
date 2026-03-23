@@ -39,5 +39,27 @@ create table if not exists event_signups (
 create index if not exists idx_event_signups_event on public.event_signups(event_id);
 create index if not exists idx_event_signups_resident on public.event_signups(resident_id);
 
-alter publication supabase_realtime add table events;
-alter publication supabase_realtime add table event_signups;
+-- Idempotent: re-running migrate must not fail if tables are already in the publication
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'events'
+  ) then
+    alter publication supabase_realtime add table events;
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'event_signups'
+  ) then
+    alter publication supabase_realtime add table event_signups;
+  end if;
+end $$;

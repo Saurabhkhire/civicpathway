@@ -9,8 +9,10 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "seed:intake": "tsx scripts/seed-intake.ts",
+    "seed:local": "tsx scripts/seed-intake.ts",
     "wipe": "tsx scripts/wipe-data.ts",
-    "migrate:events": "tsx scripts/run-events-migration.ts"
+    "migrate:events": "tsx scripts/run-events-migration.ts",
+    "db:local:apply": "tsx scripts/apply-local-schema.ts"
   },
   "dependencies": {
     "@google-cloud/vertexai": "^1.10.2",

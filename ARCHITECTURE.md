@@ -8,7 +8,9 @@
 
 **What it is:** A civic tech platform where residents submit community needs via a form, and coordinators manage, tag, assign, and track them through a live admin dashboard. AI assists with role suggestions, event ideas, theme clustering, and social outreach.
 
-**Stack:** React 18 (Vite) · Node.js (Express) · Supabase (PostgreSQL + Realtime) · Tailwind CSS · TypeScript · Gemini/OpenAI
+**Stack:** React 18 (Vite) · Node.js (Express) · **Supabase or local PostgreSQL** (`USE_SUPABASE` in `server/.env`) · Tailwind CSS · TypeScript · Gemini/OpenAI
+
+**DB access:** `server/src/lib/db/residentsRepo.ts` and `eventsRepo.ts` use **Supabase JS** when `USE_SUPABASE=true`, else **`pg`** + `DATABASE_URL`. `GET /api/config` tells the client whether to use Supabase Realtime or polling.
 
 ---
 
@@ -27,7 +29,8 @@ tailwindcss: 3.x
 node: 20.x
 express: 4.x
 typescript: 5.x
-supabase-js: 2.x
+supabase-js: 2.x (when USE_SUPABASE=true)
+pg: 8.x (when USE_SUPABASE=false)
 @google-cloud/vertexai, @google/generative-ai (Gemini)
 openai (fallback)
 cors: 2.x
@@ -66,7 +69,9 @@ civicpathway/
 │   │   │   ├── ai.ts            enrich, suggest-events, suggest-for-roles, cluster-themes, social-posts
 │   │   │   └── dev.ts           clear-residents (with secret)
 │   │   ├── lib/
-│   │   │   ├── supabase.ts      Server client, getSupabaseAdmin (service_role)
+│   │   │   ├── db/              pgPool, residentsRepo, eventsRepo (local PG)
+│   │   │   ├── supabase.ts      getAnonSupabase, getServerSupabase (Supabase mode)
+│   │   │   ├── useSupabase.ts   USE_SUPABASE env
 │   │   │   ├── clearAllResidents.ts
 │   │   │   ├── ai/
 │   │   │   │   ├── geminiClient.ts   Gemini + OpenAI fallback, all AI prompts
@@ -76,9 +81,16 @@ civicpathway/
 │   │   └── index.ts             Express app, auto-clear on dev start
 │   ├── scripts/
 │   │   ├── seed-intake.ts       Bulk synthetic residents
-│   │   └── wipe-data.ts         Delete all demo data
+│   │   ├── wipe-data.ts         Delete all demo data
+│   │   ├── apply-local-schema.ts
+│   │   └── run-events-migration.ts
 │   ├── tsconfig.json
 │   └── package.json
+│
+├── local-db/
+│   ├── schema.sql               Postgres schema (no Supabase publication)
+│   ├── docker-compose.yml
+│   └── README.md
 │
 ├── supabase/migrations/
 │   ├── 001_residents.sql
@@ -140,6 +152,10 @@ civicpathway/
 ---
 
 ## API Routes
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | /api/config | `{ useSupabaseRealtime, database }` for client Realtime vs polling |
 
 ### Intake & Residents
 
@@ -212,7 +228,7 @@ civicpathway/
 
 **Realtime:** Supabase subscription in `useResidents` updates UI without refresh.
 
-**Demo clear:** On dev server start, `event_signups` → `events` → `residents` are wiped. Use `SUPABASE_SERVICE_ROLE_KEY` if RLS blocks deletes.
+**Wipe on start:** **Local** (`USE_SUPABASE=false`): wipes by default each boot; set `CLEAR_RESIDENTS_ON_START=false` to keep data. **Supabase:** keeps data by default; set `CLEAR_RESIDENTS_ON_START=true` to wipe each boot. Use `SUPABASE_SERVICE_ROLE_KEY` if Supabase RLS blocks deletes.
 
 **Port 5000:** `npm run dev` runs `predev` first, which kills any process on port 5000 to avoid "address in use" on restart. Manual: `npm run stop`.
 
@@ -226,10 +242,12 @@ civicpathway/
 
 **server/.env**
 
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY` — required
-- `SUPABASE_SERVICE_ROLE_KEY` — for wipe/clear (bypasses RLS)
+- `USE_SUPABASE` — `true` (default) or `false` (local Postgres via `DATABASE_URL`)
+- `DATABASE_URL` — required when `USE_SUPABASE=false`
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY` — required when `USE_SUPABASE=true`
+- `SUPABASE_SERVICE_ROLE_KEY` — recommended when using Supabase (RLS / wipe)
 - `PORT` — default 5000
-- `CLEAR_RESIDENTS_ON_START` — production only
+- `CLEAR_RESIDENTS_ON_START` — explicit `true`/`false` overrides defaults (local: default wipe; Supabase: default keep)
 - `DEMO_RESET_SECRET` — for POST /api/dev/clear-residents
 - Gemini: `GOOGLE_CLOUD_PROJECT`, `GEMINI_API_KEY`, or `GOOGLE_API_KEY`
 - OpenAI fallback: `OPENAI_API_KEY`, `OPENAI_MODEL`
@@ -237,7 +255,8 @@ civicpathway/
 **client/.env**
 
 - `VITE_API_URL` — leave empty for proxy
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — for Realtime when server uses Supabase; optional for local DB (polling)
+- `VITE_USE_SUPABASE=false` — force polling even if server is on Supabase
 
 ---
 

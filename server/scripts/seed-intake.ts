@@ -1,13 +1,23 @@
 /**
- * One-off test data: inserts N synthetic residents as if they completed public intake.
- * Does NOT run automatically — only when you execute: npm run seed:intake
+ * Inserts N synthetic residents (default 50) as if they completed public intake.
  *
- * Requires server/.env with SUPABASE_URL and SUPABASE_ANON_KEY (same as the API).
- * Dev server restarts wipe all data — run this script after the server is up whenever you need test rows.
+ * Run: npm run seed:intake   or   npm run seed:local   (same script; local alias for clarity)
+ *
+ * - USE_SUPABASE=true  → needs SUPABASE_URL + SUPABASE_ANON_KEY
+ * - USE_SUPABASE=false → needs DATABASE_URL (local Postgres)
+ *
+ * With local DB, the dev server wipes on each restart by default — run this after `npm run dev` when you want demo rows.
+ * Override count: SEED_COUNT=100 npm run seed:local
  */
 
 import 'dotenv/config'
 import { createClient } from '@supabase/supabase-js'
+import pg from 'pg'
+
+function useSupabase(): boolean {
+  const v = process.env.USE_SUPABASE?.trim().toLowerCase()
+  return !(v === 'false' || v === '0' || v === 'no' || v === 'off')
+}
 
 const ISSUES = [
   'Affordable Housing',
@@ -167,28 +177,64 @@ function buildRows(count: number, emailTag: string) {
 }
 
 async function main() {
-  const url = process.env.SUPABASE_URL
-  const key = process.env.SUPABASE_ANON_KEY
-  if (!url || !key) {
-    console.error('Missing SUPABASE_URL or SUPABASE_ANON_KEY. Use server/.env (copy from .env.example).')
-    process.exit(1)
-  }
-
   const count = Math.min(500, Math.max(1, Number(process.env.SEED_COUNT) || 50))
   const emailTag = (process.env.SEED_EMAIL_TAG || 'batch').replace(/[^a-zA-Z0-9._-]/g, '')
-
-  const supabase = createClient(url, key)
   const rows = buildRows(count, emailTag)
 
-  const { data, error } = await supabase.from('residents').insert(rows).select('id')
-
-  if (error) {
-    console.error('Seed failed:', error.message)
-    process.exit(1)
+  if (useSupabase()) {
+    const url = process.env.SUPABASE_URL
+    const key = process.env.SUPABASE_ANON_KEY
+    if (!url || !key) {
+      console.error('Missing SUPABASE_URL or SUPABASE_ANON_KEY for USE_SUPABASE=true.')
+      process.exit(1)
+    }
+    const supabase = createClient(url, key)
+    const { data, error } = await supabase.from('residents').insert(rows).select('id')
+    if (error) {
+      console.error('Seed failed:', error.message)
+      process.exit(1)
+    }
+    console.log(`Inserted ${data?.length ?? count} rows (Supabase).`)
+  } else {
+    const dbUrl = process.env.DATABASE_URL?.trim()
+    if (!dbUrl) {
+      console.error('USE_SUPABASE=false requires DATABASE_URL.')
+      process.exit(1)
+    }
+    const pool = new pg.Pool({ connectionString: dbUrl })
+    try {
+      let n = 0
+      for (const r of rows) {
+        await pool.query(
+          `INSERT INTO residents (
+            name, email, phone, zip, issue, issue_detail, urgency, engagement_types,
+            availability, skills, pathway, status, tags
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          [
+            r.name,
+            r.email,
+            r.phone,
+            r.zip,
+            r.issue,
+            r.issue_detail,
+            r.urgency,
+            r.engagement_types,
+            r.availability,
+            r.skills,
+            r.pathway,
+            r.status,
+            r.tags,
+          ]
+        )
+        n++
+      }
+      console.log(`Inserted ${n} rows (local PostgreSQL).`)
+    } finally {
+      await pool.end()
+    }
   }
 
-  console.log(`Inserted ${data?.length ?? count} synthetic intake rows (issue mix: housing/education weighted).`)
-  console.log('Open the admin residents table to verify. Emails look like: seed.<tag>.<timestamp>.N@intake.test')
+  console.log('Open the admin residents table to verify. Emails: seed.<tag>.<timestamp>.N@intake.test')
 }
 
 main()

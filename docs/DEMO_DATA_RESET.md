@@ -1,10 +1,20 @@
 # Wipe all resident data (fresh demo each run)
 
-## Option A — Auto-clear when the server starts (always in dev)
+## Option A — Auto-clear when the server starts
 
-**Behavior:** When **`NODE_ENV` is not `production`** (normal `npm run dev`), the server **always** deletes (in order) **`event_signups` → `events` → `residents`** on startup — **no opt-out**, so every run is a **fresh database** for that stack.
+**Local PostgreSQL (`USE_SUPABASE=false`):** The server **wipes** `event_signups` → `events` → `residents` on **every** start by default (empty DB after each `npm run dev`). To **keep** data between restarts:
 
-**Production:** Auto-clear is **off** unless you explicitly set `CLEAR_RESIDENTS_ON_START=true` (rare; only if you intend to wipe on deploy).
+```env
+CLEAR_RESIDENTS_ON_START=false
+```
+
+**Supabase (`USE_SUPABASE=true`):** Wipe on start is **off** by default. To wipe every start:
+
+```env
+CLEAR_RESIDENTS_ON_START=true
+```
+
+**Synthetic rows after a wipe:** from **`server/`** run **`npm run seed:intake`** or **`npm run seed:local`** (50 residents by default; works for both Supabase and local).
 
 ---
 

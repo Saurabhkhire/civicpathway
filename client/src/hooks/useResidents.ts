@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import * as api from '../lib/api'
 import type {
@@ -42,6 +43,8 @@ function computeStats(residents: Resident[]): DashboardStats {
   }
 }
 
+const POLL_MS = 4000
+
 export function useResidents() {
   const [residents, setResidents] = useState<Resident[]>([])
   const [loading, setLoading] = useState(true)
@@ -63,33 +66,54 @@ export function useResidents() {
     fetchResidents()
   }, [fetchResidents])
 
-  // Supabase realtime subscription
+  // Realtime (Supabase) or polling (local Postgres)
   useEffect(() => {
-    const channel = supabase
-      .channel('residents-changes')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'residents' },
-        (payload) => {
-          setResidents((prev) => [payload.new as Resident, ...prev])
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'residents' },
-        (payload) => {
-          const updated = payload.new as Resident
-          setResidents((prev) =>
-            prev.map((r) => (r.id === updated.id ? updated : r))
+    let pollId: ReturnType<typeof setInterval> | undefined
+    let channel: RealtimeChannel | null = null
+    let cancelled = false
+
+    ;(async () => {
+      const cfg = await api.getServerConfig()
+      if (cancelled) return
+
+      const forcePoll = import.meta.env.VITE_USE_SUPABASE === 'false'
+      const wantRealtime =
+        !forcePoll && cfg.useSupabaseRealtime && supabase !== null
+
+      if (wantRealtime && supabase) {
+        channel = supabase
+          .channel('residents-changes')
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'residents' },
+            (payload) => {
+              setResidents((prev) => [payload.new as Resident, ...prev])
+            }
           )
-        }
-      )
-      .subscribe()
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'residents' },
+            (payload) => {
+              const updated = payload.new as Resident
+              setResidents((prev) =>
+                prev.map((r) => (r.id === updated.id ? updated : r))
+              )
+            }
+          )
+          .subscribe()
+      } else {
+        pollId = setInterval(() => {
+          fetchResidents()
+        }, POLL_MS)
+      }
+    })()
 
     return () => {
-      supabase.removeChannel(channel)
+      cancelled = true
+      if (pollId) clearInterval(pollId)
+      if (channel && supabase) supabase.removeChannel(channel)
     }
-  }, [])
+  }, [fetchResidents])
 
   const createResident = useCallback(
     async (data: ResidentCreateInput) => {

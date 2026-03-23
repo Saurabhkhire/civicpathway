@@ -329,7 +329,10 @@ function normalizeCandidates(
 ): { resident_id: string; name: string; rationale: string; suggested_role?: string }[] {
   if (!Array.isArray(arr)) return []
   return arr
-    .filter((c): c is Record<string, unknown> => c && typeof c === 'object')
+    .filter(
+      (c): c is Record<string, unknown> =>
+        typeof c === 'object' && c !== null && !Array.isArray(c)
+    )
     .filter((c) => {
       const id = c?.resident_id
       return !!id && idSet.has(String(id)) && typeof c.name === 'string' && typeof c.rationale === 'string'

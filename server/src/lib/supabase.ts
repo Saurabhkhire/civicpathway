@@ -1,21 +1,58 @@
 import 'dotenv/config'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { isUseSupabase } from './useSupabase.js'
 
-const supabaseUrl = process.env.SUPABASE_URL || ''
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || ''
+let cachedAnon: SupabaseClient | undefined
+let cachedAdmin: SupabaseClient | null | undefined
+let cachedServer: SupabaseClient | undefined
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.error(
-    '[server] Missing SUPABASE_URL or SUPABASE_ANON_KEY. Copy server/.env.example to server/.env and add your Supabase credentials.'
-  )
-  process.exit(1)
+/** Call from index.ts before listen. */
+export function assertSupabaseEnv(): void {
+  if (!isUseSupabase()) return
+  const url = process.env.SUPABASE_URL?.trim()
+  const key = process.env.SUPABASE_ANON_KEY?.trim()
+  if (!url || !key) {
+    console.error(
+      '[server] USE_SUPABASE=true requires SUPABASE_URL and SUPABASE_ANON_KEY in server/.env'
+    )
+    process.exit(1)
+  }
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+function supabaseUrl(): string {
+  return process.env.SUPABASE_URL?.trim() || ''
+}
 
-/** Admin client with service_role key — bypasses RLS. Use only for server-side ops (e.g. clear demo data). */
+/** Anon PostgREST client — only when USE_SUPABASE=true. */
+export function getAnonSupabase(): SupabaseClient {
+  if (!isUseSupabase()) {
+    throw new Error('getAnonSupabase called while USE_SUPABASE=false')
+  }
+  if (!cachedAnon) {
+    const key = process.env.SUPABASE_ANON_KEY?.trim() || ''
+    cachedAnon = createClient(supabaseUrl(), key)
+  }
+  return cachedAnon
+}
+
+/** Admin client — bypasses RLS. */
 export function getSupabaseAdmin(): SupabaseClient | null {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!isUseSupabase()) return null
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
   if (!serviceKey) return null
-  return createClient(supabaseUrl, serviceKey)
+  if (cachedAdmin === undefined) {
+    cachedAdmin = createClient(supabaseUrl(), serviceKey)
+  }
+  return cachedAdmin
+}
+
+/** Legacy: service_role ?? anon (repos use this path only in Supabase mode). */
+export function getServerSupabase(): SupabaseClient {
+  if (!isUseSupabase()) {
+    throw new Error('getServerSupabase() invalid when USE_SUPABASE=false')
+  }
+  if (!cachedServer) {
+    cachedServer = getSupabaseAdmin() ?? getAnonSupabase()
+  }
+  return cachedServer
 }
